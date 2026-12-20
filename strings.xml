@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">FocusGuard AI</string>
+    <string name="accessibility_desc">Netflix, adult search aur browsers ko block karne aur uninstall se bachane ke liye zaroori hai.</string>
+    <string name="device_admin_desc">Monk Mode ke dauran app uninstall hone se rokne ke liye Device Admin on karein.</string>
+</resources>
