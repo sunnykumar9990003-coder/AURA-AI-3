@@ -1,4 +1,4 @@
-name: Build FocusGuard APK
+name: Build AURA AI APK
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
       - name: Unzip project
         run: |
           mkdir -p src_project
-          unzip -o FocusGuard_GitHub_APK_Builder.zip -d src_project
+          unzip -o FocusGuard_AURA_Full_UI.zip -d src_project
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -40,6 +40,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: FocusGuard-APK
+          name: AURA-AI-Full-UI-APK
           path: src_project/app/build/outputs/apk/debug/app-debug.apk
           
