@@ -8,13 +8,11 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     private lateinit var voiceAlert: VoiceAlertManager
 
-    // Blocked apps (Netflix + add any other distracting apps here)
     private val blockedAppPackages = setOf(
         "com.netflix.mediaclient"
     )
 
-    // Browsers & search apps to monitor for adult keywords/URLs
-    private val monitoredSearchAndBrowserPackages = setOf(
+    private val knownSearchAndBrowserPackages = setOf(
         "com.android.chrome",
         "org.mozilla.firefox",
         "com.opera.browser",
@@ -23,16 +21,28 @@ class BlockerAccessibilityService : AccessibilityService() {
         "com.microsoft.emmx",
         "com.google.android.googlequicksearchbox",
         "com.sec.android.app.sbrowser",
-        "com.duckduckgo.mobile.android"
+        "com.duckduckgo.mobile.android",
+        "com.heytap.browser",
+        "com.coloros.browser",
+        "com.vivo.browser",
+        "com.mi.globalbrowser",
+        "com.UCMobile.intl"
     )
 
-    // Add your own blocked keywords/domains list here
-    private val blockedKeywords = listOf(
-        "porn", "xxx", "xnxx", "xvideos", "xhamster", "pornhub",
-        "sex video", "brazzers", "redtube", "onlyfans", "hentai"
+    private val blockedWholeWords = listOf(
+        "sex", "porn", "puna", "xxx", "xnx", "xnxx",
+        "xvideos", "xhamster", "pornhub", "brazzers",
+        "redtube", "onlyfans", "hentai", "nude", "nudes",
+        "sexy", "xxxvideo", "chudai", "bf"
+    ).map { Regex("\\b${Regex.escape(it)}\\b", RegexOption.IGNORE_CASE) }
+
+    private val blockedPhrases = listOf(
+        "18+", "18+ video", "18 plus",
+        "sex video", "porn video", "puna video",
+        "adult video", "hot video", "blue film",
+        "xnxx.com", "xvideos.com", "pornhub.com", "xhamster.com"
     )
 
-    // Settings packages guarded during Monk Mode to prevent uninstall / bypass
     private val settingsPackages = setOf(
         "com.android.settings",
         "com.google.android.packageinstaller",
@@ -40,7 +50,12 @@ class BlockerAccessibilityService : AccessibilityService() {
     )
 
     private val protectedSettingsTerms = listOf(
-        "focusguard", "accessibility", "device admin", "uninstall", "force stop"
+        "focusguard", "aura ai shield", "accessibility",
+        "device admin", "uninstall", "force stop", "private dns"
+    )
+
+    private val ignoredPackages = setOf(
+        "com.focusguard.app"
     )
 
     override fun onCreate() {
@@ -50,6 +65,7 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkgName = event?.packageName?.toString() ?: return
+        if (pkgName in ignoredPackages) return
 
         // 1. Block Netflix immediately
         if (pkgName in blockedAppPackages) {
@@ -57,7 +73,7 @@ class BlockerAccessibilityService : AccessibilityService() {
             return
         }
 
-        // 2. Anti-uninstall / Settings guard when Monk Mode is active
+        // 2. Anti-uninstall + Private DNS guard during Monk Mode
         if (CooldownManager.isMonkModeActive(this) && pkgName in settingsPackages) {
             val screenText = collectAllText(rootInActiveWindow).lowercase()
             if (protectedSettingsTerms.any { screenText.contains(it) }) {
@@ -66,20 +82,38 @@ class BlockerAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 3. Block adult search queries & URLs across browsers and Google app
-        if (pkgName in monitoredSearchAndBrowserPackages) {
-            val eventText = event.text?.joinToString(" ")?.lowercase().orEmpty()
-            val windowText = if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED ||
-                event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-            ) {
-                eventText + " " + collectUrlBarText(rootInActiveWindow).lowercase()
-            } else {
-                eventText
-            }
+        // 3. Universal browser & search-bar 18+ detection
+        val pkgLower = pkgName.lowercase()
+        val isKnownBrowser = pkgName in knownSearchAndBrowserPackages ||
+            pkgLower.contains("browser") ||
+            pkgLower.contains("chrome") ||
+            pkgLower.contains("firefox") ||
+            pkgLower.contains("opera") ||
+            pkgLower.contains("search")
 
-            if (blockedKeywords.any { keyword -> windowText.contains(keyword) }) {
-                goHomeWithAlert("Phir se aapka dhyan bhatak raha hai. Main aapki raksha karungi.")
-            }
+        val eventText = event.text?.joinToString(" ").orEmpty()
+        val sourceId = event.source?.viewIdResourceName?.lowercase().orEmpty()
+        val isSearchField = sourceId.contains("url_bar") ||
+            sourceId.contains("omnibox") ||
+            sourceId.contains("search_box") ||
+            sourceId.contains("search_src_text") ||
+            sourceId.contains("address") ||
+            sourceId.contains("search_bar")
+
+        if (!isKnownBrowser && !isSearchField) return
+
+        val sourceText = event.source?.text?.toString().orEmpty()
+        val combined = if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+            "$eventText $sourceText"
+        } else {
+            "$eventText $sourceText ${collectUrlBarText(rootInActiveWindow)}"
+        }
+        val lower = combined.lowercase()
+
+        val matchedPhrase = blockedPhrases.any { lower.contains(it) }
+        val matchedWord = blockedWholeWords.any { it.containsMatchIn(lower) }
+        if (matchedPhrase || matchedWord) {
+            goHomeWithAlert("Phir se aapka dhyan bhatak raha hai. Main aapki raksha karungi.")
         }
     }
 
@@ -87,7 +121,10 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (node == null) return ""
         val sb = StringBuilder()
         val id = node.viewIdResourceName?.lowercase().orEmpty()
-        if (id.contains("url_bar") || id.contains("search_box") || id.contains("address")) {
+        if (id.contains("url_bar") || id.contains("search_box") ||
+            id.contains("address") || id.contains("omnibox") ||
+            id.contains("search_src_text") || id.contains("search_bar")
+        ) {
             node.text?.let { sb.append(it).append(" ") }
         }
         for (i in 0 until node.childCount) {

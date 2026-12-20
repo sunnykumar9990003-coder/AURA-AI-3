@@ -8,7 +8,7 @@ class VoiceAlertManager(context: Context) : TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = TextToSpeech(context.applicationContext, this)
     private var isReady = false
     private var lastSpokenTime = 0L
-    private val cooldownMs = 4000L
+    private val cooldownMs = 3500L
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
@@ -23,7 +23,12 @@ class VoiceAlertManager(context: Context) : TextToSpeech.OnInitListener {
         val now = System.currentTimeMillis()
         if (!isReady || (now - lastSpokenTime) < cooldownMs) return
         lastSpokenTime = now
-        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "focus_guard_alert")
+        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "aura_alert")
+    }
+
+    fun speakNow(message: String) {
+        if (!isReady) return
+        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "aura_reply")
     }
 
     fun shutdown() {

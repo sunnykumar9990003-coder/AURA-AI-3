@@ -2,10 +2,21 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.android.chrome" />
+        <package android:name="com.instagram.android" />
+        <package android:name="com.heytap.browser" />
+        <package android:name="com.android.settings" />
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -16,14 +27,15 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <!-- Layer 1: Accessibility Service (Netflix + Keywords + Anti-Uninstall Guard) -->
+        <!-- Layer 1: Universal Accessibility Blocker -->
         <service
             android:name=".BlockerAccessibilityService"
             android:exported="true"
@@ -36,7 +48,7 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <!-- Layer 2: Device Admin (Blocks direct Uninstall) -->
+        <!-- Layer 2: Device Admin (Anti-Uninstall) -->
         <receiver
             android:name=".FocusDeviceAdminReceiver"
             android:exported="true"
@@ -49,7 +61,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Layer 3: Local DNS VPN Shield (System-wide browser/incognito filter) -->
+        <!-- Layer 3: Local DNS VPN Shield -->
         <service
             android:name=".LocalDnsVpnService"
             android:exported="false"

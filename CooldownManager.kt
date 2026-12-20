@@ -5,7 +5,7 @@ import android.content.Context
 object CooldownManager {
     private const val PREFS_NAME = "focus_guard_prefs"
     private const val KEY_LOCK_UNTIL = "monk_mode_lock_until"
-    private const val MONK_DURATION_MS = 72L * 60L * 60L * 1000L // 72 hours
+    private const val MONK_DURATION_MS = 72L * 60L * 60L * 1000L
 
     fun activateMonkMode(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
