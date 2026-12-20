@@ -18,7 +18,7 @@ jobs:
           mkdir -p src_project
           unzip -o FocusGuard_AURA_Full_UI.zip -d src_project
 
-      - name: Upgrade BlockerAccessibilityService (v7 Clean Only-18+)
+      - name: Upgrade BlockerAccessibilityService (v9)
         run: |
           cat << 'EOF' > src_project/app/src/main/java/com/focusguard/app/BlockerAccessibilityService.kt
           package com.focusguard.app
@@ -42,7 +42,6 @@ jobs:
                   "com.netflix.mediaclient"
               )
 
-              // Clean Only-18+ single-word triggers (word-boundary matched)
               private val blockedWholeWords = listOf(
                   "sex", "porn", "puna", "xxx", "xnx", "xnxx",
                   "xvideos", "xhamster", "pornhub", "brazzers",
@@ -50,13 +49,13 @@ jobs:
                   "xxxvideo", "chudai"
               ).map { Regex("\\b${Regex.escape(it)}\\b", RegexOption.IGNORE_CASE) }
 
-              // Clean Only-18+ phrases & adult domains
+              // Standalone "18+" removed — only adult combinations & sites blocked
               private val blockedPhrases = listOf(
-                  "18+", "18+ video", "18 plus",
-                  "sex video", "sex videos", "porn video", "puna video",
-                  "adult video", "blue film",
+                  "18+sex", "81+sex", "18+porn", "puna18+", "18+xxx",
+                  "18+video", "sexvideo", "sexvideos",
+                  "pornvideo", "punavideo", "adultvideo", "bluefilm",
                   "xnxx.com", "xvideos.com", "pornhub.com", "xhamster",
-                  "qorno.com", "free porn", "xxx movies"
+                  "qorno.com", "freeporn", "xxxmovies"
               )
 
               private val settingsPackages = setOf(
@@ -71,8 +70,15 @@ jobs:
                   "force stop", "private dns"
               )
 
-              private val ignoredPackages = setOf(
-                  "com.focusguard.app"
+              private val ignoredExactPackages = setOf(
+                  "com.focusguard.app",
+                  "com.android.systemui",
+                  "com.android.launcher",
+                  "com.oppo.launcher",
+                  "com.realme.launcher",
+                  "com.google.android.apps.nexuslauncher",
+                  "com.miui.home",
+                  "com.sec.android.app.launcher"
               )
 
               override fun onCreate() {
@@ -82,9 +88,12 @@ jobs:
 
               override fun onAccessibilityEvent(event: AccessibilityEvent?) {
                   val pkgName = event?.packageName?.toString() ?: return
-                  if (pkgName in ignoredPackages) return
+                  val pkgLower = pkgName.lowercase()
 
-                  // 0. Allow ALL games freely
+                  // Skip own app, launchers, app drawer & system UI
+                  if (pkgName in ignoredExactPackages || pkgLower.contains("launcher")) return
+
+                  // Allow ALL games freely
                   if (isGameApp(pkgName)) return
 
                   // 1. Block Netflix immediately
@@ -93,7 +102,7 @@ jobs:
                       return
                   }
 
-                  // 2. Guard only uninstall / AURA disable pages (normal Settings stays open)
+                  // 2. Settings open freely — guard only AURA uninstall/disable & Private DNS
                   if (CooldownManager.isMonkModeActive(this) && pkgName in settingsPackages) {
                       val screenText = collectAllText(rootInActiveWindow).lowercase()
                       if (protectedSettingsTerms.any { screenText.contains(it) }) {
@@ -103,7 +112,7 @@ jobs:
                       return
                   }
 
-                  // 3. Universal Only-18+ check across ALL browsers (Chrome, Firefox, Via, Realme, Incognito, etc.)
+                  // 3. Check ALL browsers (Chrome, Firefox, Via, Realme, Incognito, etc.)
                   val eventText = event.text?.joinToString(" ").orEmpty()
                   val sourceText = event.source?.text?.toString().orEmpty()
                   val contentDesc = event.contentDescription?.toString().orEmpty()
@@ -113,10 +122,11 @@ jobs:
                       "$eventText $sourceText $contentDesc ${collectAllText(rootInActiveWindow)}"
                   }
                   val lower = combined.lowercase()
+                  val compact = lower.replace(" ", "")
 
-                  if (blockedPhrases.any { lower.contains(it) } ||
-                      blockedWholeWords.any { it.containsMatchIn(lower) }
-                  ) {
+                  val matchedPhrase = blockedPhrases.any { compact.contains(it) }
+                  val matchedWord = blockedWholeWords.any { it.containsMatchIn(lower) }
+                  if (matchedPhrase || matchedWord) {
                       blockAndClose("Phir se aapka dhyan bhatak raha hai. Main aapki raksha karungi.")
                   }
               }
@@ -188,6 +198,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AURA-AI-Full-UI-v7-APK
+          name: AURA-AI-Full-UI-v9-APK
           path: src_project/app/build/outputs/apk/debug/app-debug.apk
           
