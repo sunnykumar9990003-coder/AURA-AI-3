@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "FocusGuard"
+rootProject.name = "AuraStonic"
 include(":app")
